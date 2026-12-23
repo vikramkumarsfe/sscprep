@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model MockTest {
+  id              String      @id @default(cuid())
+  name            String
+  exam            String
+  durationMinutes Int         @default(120)
+  correctMark     Float       @default(1)
+  wrongMark       Float       @default(-0.25)
+  unattemptedMark Float       @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  questions       Question[]
+  attempts        Attempt[]
+  studyPlans      StudyPlan[]
+
+  @@index([name, exam])
+}
+
+model Question {
+  id                 String            @id @default(cuid())
+  mockTestId         String
+  mockTest           MockTest          @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  externalId         Int
+  text               String
+  optionsJson        String
+  correctAnswer      String
+  category           String
+  topic              String?
+  topicSource        String?
+  explanation        String?
+  llmExplanationJson String?
+  verifiedStatus     String?
+  verifiedAnswer     String?
+  verifiedConfidence String?
+  verifiedReasoning  String?
+  verifiedAt         DateTime?
+  responses          AttemptResponse[]
+
+  @@unique([mockTestId, externalId])
+  @@index([mockTestId, category])
+}
+
+model Attempt {
+  id               String            @id @default(cuid())
+  mockTestId       String
+  mockTest         MockTest          @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  attemptNumber    Int
+  status           String            @default("IN_PROGRESS")
+  startedAt        DateTime          @default(now())
+  finishedAt       DateTime?
+  lastSavedAt      DateTime          @default(now())
+  totalTimeSeconds Int               @default(0)
+  isImported       Boolean           @default(false)
+  responses        AttemptResponse[]
+  studyPlans       StudyPlan[]
+
+  @@unique([mockTestId, attemptNumber])
+  @@index([mockTestId, status])
+}
+
+model AttemptResponse {
+  id                String   @id @default(cuid())
+  attemptId         String
+  attempt           Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId        String
+  question          Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedAnswer    String?
+  isMarkedForReview Boolean  @default(false)
+  isVisited         Boolean  @default(false)
+  timeSpentSeconds  Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+model StudyPlan {
+  id         String          @id @default(cuid())
+  mockTestId String?
+  mockTest   MockTest?       @relation(fields: [mockTestId], references: [id], onDelete: SetNull)
+  attemptId  String?
+  attempt    Attempt?        @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  title      String
+  provider   String
+  model      String
+  createdAt  DateTime        @default(now())
+  items      StudyPlanItem[]
+}
+
+model StudyPlanItem {
+  id              String    @id @default(cuid())
+  studyPlanId     String
+  studyPlan       StudyPlan @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  order           Int
+  topic           String
+  category        String
+  priority        String
+  whyWeak         String
+  questionIdsJson String
+  whatToRead      String
+  practiceGoal    String
+  isCompleted     Boolean   @default(false)
+
+  @@index([studyPlanId, order])
+}
